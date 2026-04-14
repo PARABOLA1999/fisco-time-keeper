@@ -11,11 +11,20 @@ export type StaffRow = {
   created_at: string;
 };
 
+export type OrgRow = {
+  id: string;
+  name: string;
+  address: string | null;
+  details: string | null;
+  created_at: string;
+};
+
 export type JobRow = {
   id: string;
   title: string;
   description: string | null;
   location: string;
+  organization_id: string | null;
   created_at: string;
 };
 
