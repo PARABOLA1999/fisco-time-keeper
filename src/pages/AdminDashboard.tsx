@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Plus, Trash2, LogOut, Users, Briefcase, FileSpreadsheet, Link, Download } from "lucide-react";
+import BulkStaffUpload from "@/components/BulkStaffUpload";
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -143,6 +144,7 @@ const AdminDashboard = () => {
                 <Button onClick={addStaff} disabled={loading} className="w-full gap-2"><Plus className="w-4 h-4" />Add Staff</Button>
               </CardContent>
             </Card>
+            <BulkStaffUpload onComplete={reload} />
             <div className="space-y-2">
               <h3 className="text-sm font-semibold text-muted-foreground px-1">Staff List ({staffList.length})</h3>
               {staffList.map(s => (
