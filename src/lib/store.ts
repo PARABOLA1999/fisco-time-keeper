@@ -7,6 +7,7 @@ export type StaffRow = {
   gender: "MALE" | "FEMALE";
   role: "staff" | "admin";
   dbs: boolean;
+  active: boolean;
   phone: string | null;
   email: string | null;
   created_at: string;
@@ -69,9 +70,15 @@ export const db = {
     if (error) throw error;
     return data as StaffRow;
   },
+  /** Soft-delete: sets active=false rather than removing the row */
   async removeStaff(id: string) {
-    const { error } = await supabase.from("staff").delete().eq("id", id);
+    const { error } = await supabase.from("staff").update({ active: false }).eq("id", id);
     if (error) throw error;
+  },
+  async updateStaff(id: string, fields: Partial<{ full_name: string; code: string; gender: "MALE" | "FEMALE"; role: "staff" | "admin"; dbs: boolean; active: boolean }>): Promise<StaffRow> {
+    const { data, error } = await supabase.from("staff").update(fields).eq("id", id).select().single();
+    if (error) throw error;
+    return data as StaffRow;
   },
   async findByCode(code: string): Promise<StaffRow | null> {
     const { data, error } = await supabase.from("staff").select("*").ilike("code", code).maybeSingle();
@@ -90,6 +97,11 @@ export const db = {
     if (error) throw error;
     return data as OrgRow;
   },
+  async updateOrg(id: string, fields: Partial<{ name: string; address: string | null; postcode: string | null; details: string | null }>): Promise<OrgRow> {
+    const { data, error } = await supabase.from("organizations").update(fields).eq("id", id).select().single();
+    if (error) throw error;
+    return data as OrgRow;
+  },
   async removeOrg(id: string) {
     const { error } = await supabase.from("organizations").delete().eq("id", id);
     if (error) throw error;
@@ -103,6 +115,11 @@ export const db = {
   },
   async addJob(j: { title: string; location: string; description?: string; organization_id?: string; start_date?: string; end_date?: string; dbs_required?: boolean }): Promise<JobRow> {
     const { data, error } = await supabase.from("jobs").insert(j).select().single();
+    if (error) throw error;
+    return data as JobRow;
+  },
+  async updateJob(id: string, fields: Partial<{ title: string; description: string | null; start_date: string | null; end_date: string | null; dbs_required: boolean }>): Promise<JobRow> {
+    const { data, error } = await supabase.from("jobs").update(fields).eq("id", id).select().single();
     if (error) throw error;
     return data as JobRow;
   },

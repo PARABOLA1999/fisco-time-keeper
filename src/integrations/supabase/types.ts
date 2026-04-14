@@ -129,6 +129,7 @@ export type Database = {
       }
       staff: {
         Row: {
+          active: boolean
           code: string
           created_at: string
           dbs: boolean
@@ -141,6 +142,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          active?: boolean
           code: string
           created_at?: string
           dbs?: boolean
@@ -153,6 +155,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          active?: boolean
           code?: string
           created_at?: string
           dbs?: boolean
