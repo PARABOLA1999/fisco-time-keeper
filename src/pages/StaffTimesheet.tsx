@@ -26,7 +26,8 @@ const StaffTimesheet = () => {
   const [closingTime, setClosingTime] = useState("17:00");
   const [coverShift, setCoverShift] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [exportPeriod, setExportPeriod] = useState<"week" | "month">("week");
+  const [exportFrom, setExportFrom] = useState("");
+  const [exportTo, setExportTo] = useState("");
 
   useEffect(() => {
     const u = sessionStorage.getItem("fisco_user");
@@ -61,19 +62,16 @@ const StaffTimesheet = () => {
 
   const handleExport = async () => {
     if (!user || entries.length === 0) { toast.error("No entries to export"); return; }
-    const now = new Date();
-    let filtered = entries;
-    let periodLabel = "";
-    if (exportPeriod === "week") {
-      const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-      filtered = entries.filter(e => new Date(e.entry_date) >= weekAgo);
-      periodLabel = `Week_${now.toISOString().slice(0, 10)}`;
-    } else {
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-      filtered = entries.filter(e => new Date(e.entry_date) >= monthStart);
-      periodLabel = `${now.toLocaleString("default", { month: "long" })}_${now.getFullYear()}`;
-    }
-    if (filtered.length === 0) { toast.error(`No entries for this ${exportPeriod}`); return; }
+    if (!exportFrom || !exportTo) { toast.error("Select a date range"); return; }
+    const from = new Date(exportFrom);
+    const to = new Date(exportTo);
+    to.setHours(23, 59, 59);
+    const filtered = entries.filter(e => {
+      const d = new Date(e.entry_date);
+      return d >= from && d <= to;
+    });
+    if (filtered.length === 0) { toast.error("No entries in this date range"); return; }
+    const periodLabel = `${exportFrom}_to_${exportTo}`;
     exportTimesheetXLSX(filtered, user, periodLabel);
     toast.success("Timesheet downloaded!");
   };
@@ -185,10 +183,16 @@ const StaffTimesheet = () => {
             <Card>
               <CardHeader className="pb-3"><CardTitle className="text-base">Download Timesheet</CardTitle></CardHeader>
               <CardContent className="space-y-3">
-                <Select value={exportPeriod} onValueChange={(v: "week" | "month") => setExportPeriod(v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="week">This Week</SelectItem><SelectItem value="month">This Month</SelectItem></SelectContent>
-                </Select>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-muted-foreground">From</label>
+                    <Input type="date" value={exportFrom} onChange={e => setExportFrom(e.target.value)} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-muted-foreground">To</label>
+                    <Input type="date" value={exportTo} onChange={e => setExportTo(e.target.value)} />
+                  </div>
+                </div>
                 <Button onClick={handleExport} className="w-full gap-2 bg-success hover:bg-success/90">
                   <Download className="w-4 h-4" />Generate & Download XLSX
                 </Button>
