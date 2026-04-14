@@ -1,83 +1,123 @@
-import { Staff, Job, JobAssignment, TimesheetEntry } from "@/types";
+import { supabase } from "@/integrations/supabase/client";
 
-const get = <T>(key: string, fallback: T): T => {
-  try {
-    const v = localStorage.getItem(key);
-    return v ? JSON.parse(v) : fallback;
-  } catch { return fallback; }
-};
-const set = (key: string, val: unknown) => localStorage.setItem(key, JSON.stringify(val));
-
-// Initialize with a default admin
-const initStaff = (): Staff[] => {
-  const existing = get<Staff[]>("fisco_staff", []);
-  if (existing.length === 0) {
-    const admin: Staff = {
-      id: "admin-1",
-      fullName: "Admin User",
-      code: "ADMIN001",
-      gender: "MALE",
-      role: "admin",
-      createdAt: new Date().toISOString(),
-    };
-    set("fisco_staff", [admin]);
-    return [admin];
-  }
-  return existing;
+export type StaffRow = {
+  id: string;
+  full_name: string;
+  code: string;
+  gender: "MALE" | "FEMALE";
+  role: "staff" | "admin";
+  phone: string | null;
+  email: string | null;
+  created_at: string;
 };
 
-export const store = {
+export type JobRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  location: string;
+  created_at: string;
+};
+
+export type JobAssignmentRow = {
+  id: string;
+  job_id: string;
+  staff_id: string;
+  assigned_at: string;
+};
+
+export type TimesheetRow = {
+  id: string;
+  staff_id: string;
+  full_name: string;
+  place_of_work: string;
+  gender: "MALE" | "FEMALE";
+  days_worked: string[];
+  job_hours: string;
+  resumption_time: string;
+  closing_time: string;
+  cover_shift: string | null;
+  total_hours: number;
+  entry_date: string;
+  created_at: string;
+};
+
+export const db = {
   // Staff
-  getStaff: (): Staff[] => initStaff(),
-  addStaff: (s: Omit<Staff, "id" | "createdAt">): Staff => {
-    const staff = get<Staff[]>("fisco_staff", []);
-    const newStaff: Staff = { ...s, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
-    set("fisco_staff", [...staff, newStaff]);
-    return newStaff;
+  async getStaff(): Promise<StaffRow[]> {
+    const { data, error } = await supabase.from("staff").select("*").order("created_at");
+    if (error) throw error;
+    return (data ?? []) as StaffRow[];
   },
-  removeStaff: (id: string) => {
-    set("fisco_staff", get<Staff[]>("fisco_staff", []).filter(s => s.id !== id));
+  async addStaff(s: { full_name: string; code: string; gender: "MALE" | "FEMALE"; role: "staff" | "admin" }): Promise<StaffRow> {
+    const { data, error } = await supabase.from("staff").insert(s).select().single();
+    if (error) throw error;
+    return data as StaffRow;
   },
-  findByCode: (code: string): Staff | undefined => {
-    return get<Staff[]>("fisco_staff", []).find(s => s.code.toUpperCase() === code.toUpperCase());
+  async removeStaff(id: string) {
+    const { error } = await supabase.from("staff").delete().eq("id", id);
+    if (error) throw error;
+  },
+  async findByCode(code: string): Promise<StaffRow | null> {
+    const { data, error } = await supabase.from("staff").select("*").ilike("code", code).maybeSingle();
+    if (error) throw error;
+    return data as StaffRow | null;
   },
 
   // Jobs
-  getJobs: (): Job[] => get("fisco_jobs", []),
-  addJob: (j: Omit<Job, "id" | "createdAt">): Job => {
-    const jobs = get<Job[]>("fisco_jobs", []);
-    const newJob: Job = { ...j, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
-    set("fisco_jobs", [...jobs, newJob]);
-    return newJob;
+  async getJobs(): Promise<JobRow[]> {
+    const { data, error } = await supabase.from("jobs").select("*").order("created_at");
+    if (error) throw error;
+    return (data ?? []) as JobRow[];
   },
-  removeJob: (id: string) => {
-    set("fisco_jobs", get<Job[]>("fisco_jobs", []).filter(j => j.id !== id));
+  async addJob(j: { title: string; location: string; description?: string }): Promise<JobRow> {
+    const { data, error } = await supabase.from("jobs").insert(j).select().single();
+    if (error) throw error;
+    return data as JobRow;
+  },
+  async removeJob(id: string) {
+    const { error } = await supabase.from("jobs").delete().eq("id", id);
+    if (error) throw error;
   },
 
   // Assignments
-  getAssignments: (): JobAssignment[] => get("fisco_assignments", []),
-  addAssignment: (a: Omit<JobAssignment, "id" | "assignedAt">): JobAssignment => {
-    const assignments = get<JobAssignment[]>("fisco_assignments", []);
-    const newA: JobAssignment = { ...a, id: crypto.randomUUID(), assignedAt: new Date().toISOString() };
-    set("fisco_assignments", [...assignments, newA]);
-    return newA;
+  async getAssignments(): Promise<JobAssignmentRow[]> {
+    const { data, error } = await supabase.from("job_assignments").select("*").order("assigned_at");
+    if (error) throw error;
+    return (data ?? []) as JobAssignmentRow[];
   },
-  removeAssignment: (id: string) => {
-    set("fisco_assignments", get<JobAssignment[]>("fisco_assignments", []).filter(a => a.id !== id));
+  async addAssignment(a: { job_id: string; staff_id: string }): Promise<JobAssignmentRow> {
+    const { data, error } = await supabase.from("job_assignments").insert(a).select().single();
+    if (error) throw error;
+    return data as JobAssignmentRow;
+  },
+  async removeAssignment(id: string) {
+    const { error } = await supabase.from("job_assignments").delete().eq("id", id);
+    if (error) throw error;
   },
 
   // Timesheets
-  getTimesheets: (): TimesheetEntry[] => get("fisco_timesheets", []),
-  addTimesheet: (t: Omit<TimesheetEntry, "id" | "createdAt">): TimesheetEntry => {
-    const ts = get<TimesheetEntry[]>("fisco_timesheets", []);
-    const newT: TimesheetEntry = { ...t, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
-    set("fisco_timesheets", [...ts, newT]);
-    return newT;
+  async getTimesheets(): Promise<TimesheetRow[]> {
+    const { data, error } = await supabase.from("timesheet_entries").select("*").order("created_at", { ascending: false });
+    if (error) throw error;
+    return (data ?? []) as TimesheetRow[];
   },
-  getTimesheetsByStaff: (staffId: string): TimesheetEntry[] => {
-    return get<TimesheetEntry[]>("fisco_timesheets", []).filter(t => t.staffId === staffId);
+  async addTimesheet(t: {
+    staff_id: string; full_name: string; place_of_work: string; gender: "MALE" | "FEMALE";
+    days_worked: string[]; job_hours: string; resumption_time: string; closing_time: string;
+    cover_shift?: string; total_hours: number; entry_date: string;
+  }): Promise<TimesheetRow> {
+    const { data, error } = await supabase.from("timesheet_entries").insert(t).select().single();
+    if (error) throw error;
+    return data as TimesheetRow;
   },
-  removeTimesheet: (id: string) => {
-    set("fisco_timesheets", get<TimesheetEntry[]>("fisco_timesheets", []).filter(t => t.id !== id));
+  async getTimesheetsByStaff(staffId: string): Promise<TimesheetRow[]> {
+    const { data, error } = await supabase.from("timesheet_entries").select("*").eq("staff_id", staffId).order("entry_date", { ascending: false });
+    if (error) throw error;
+    return (data ?? []) as TimesheetRow[];
+  },
+  async removeTimesheet(id: string) {
+    const { error } = await supabase.from("timesheet_entries").delete().eq("id", id);
+    if (error) throw error;
   },
 };
