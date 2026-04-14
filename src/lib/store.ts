@@ -6,6 +6,7 @@ export type StaffRow = {
   code: string;
   gender: "MALE" | "FEMALE";
   role: "staff" | "admin";
+  dbs: boolean;
   phone: string | null;
   email: string | null;
   created_at: string;
@@ -15,6 +16,7 @@ export type OrgRow = {
   id: string;
   name: string;
   address: string | null;
+  postcode: string | null;
   details: string | null;
   created_at: string;
 };
@@ -25,6 +27,9 @@ export type JobRow = {
   description: string | null;
   location: string;
   organization_id: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  dbs_required: boolean;
   created_at: string;
 };
 
@@ -48,6 +53,7 @@ export type TimesheetRow = {
   cover_shift: string | null;
   total_hours: number;
   entry_date: string;
+  checked: boolean;
   created_at: string;
 };
 
@@ -58,7 +64,7 @@ export const db = {
     if (error) throw error;
     return (data ?? []) as StaffRow[];
   },
-  async addStaff(s: { full_name: string; code: string; gender: "MALE" | "FEMALE"; role: "staff" | "admin" }): Promise<StaffRow> {
+  async addStaff(s: { full_name: string; code: string; gender: "MALE" | "FEMALE"; role: "staff" | "admin"; dbs?: boolean }): Promise<StaffRow> {
     const { data, error } = await supabase.from("staff").insert(s).select().single();
     if (error) throw error;
     return data as StaffRow;
@@ -79,7 +85,7 @@ export const db = {
     if (error) throw error;
     return (data ?? []) as OrgRow[];
   },
-  async addOrg(o: { name: string; address?: string; details?: string }): Promise<OrgRow> {
+  async addOrg(o: { name: string; address?: string; postcode?: string; details?: string }): Promise<OrgRow> {
     const { data, error } = await supabase.from("organizations").insert(o).select().single();
     if (error) throw error;
     return data as OrgRow;
@@ -95,7 +101,7 @@ export const db = {
     if (error) throw error;
     return (data ?? []) as JobRow[];
   },
-  async addJob(j: { title: string; location: string; description?: string; organization_id?: string }): Promise<JobRow> {
+  async addJob(j: { title: string; location: string; description?: string; organization_id?: string; start_date?: string; end_date?: string; dbs_required?: boolean }): Promise<JobRow> {
     const { data, error } = await supabase.from("jobs").insert(j).select().single();
     if (error) throw error;
     return data as JobRow;
@@ -140,6 +146,18 @@ export const db = {
     const { data, error } = await supabase.from("timesheet_entries").select("*").eq("staff_id", staffId).order("entry_date", { ascending: false });
     if (error) throw error;
     return (data ?? []) as TimesheetRow[];
+  },
+  async updateTimesheet(id: string, t: {
+    place_of_work?: string; job_hours?: string; resumption_time?: string;
+    closing_time?: string; cover_shift?: string | null; total_hours?: number;
+  }): Promise<TimesheetRow> {
+    const { data, error } = await supabase.from("timesheet_entries").update(t).eq("id", id).select().single();
+    if (error) throw error;
+    return data as TimesheetRow;
+  },
+  async markChecked(ids: string[]): Promise<void> {
+    const { error } = await supabase.from("timesheet_entries").update({ checked: true }).in("id", ids);
+    if (error) throw error;
   },
   async removeTimesheet(id: string) {
     const { error } = await supabase.from("timesheet_entries").delete().eq("id", id);

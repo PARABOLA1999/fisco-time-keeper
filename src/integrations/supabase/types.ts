@@ -53,28 +53,37 @@ export type Database = {
       jobs: {
         Row: {
           created_at: string
+          dbs_required: boolean
           description: string | null
+          end_date: string | null
           id: string
           location: string
           organization_id: string | null
+          start_date: string | null
           title: string
           updated_at: string
         }
         Insert: {
           created_at?: string
+          dbs_required?: boolean
           description?: string | null
+          end_date?: string | null
           id?: string
           location: string
           organization_id?: string | null
+          start_date?: string | null
           title: string
           updated_at?: string
         }
         Update: {
           created_at?: string
+          dbs_required?: boolean
           description?: string | null
+          end_date?: string | null
           id?: string
           location?: string
           organization_id?: string | null
+          start_date?: string | null
           title?: string
           updated_at?: string
         }
@@ -95,6 +104,7 @@ export type Database = {
           details: string | null
           id: string
           name: string
+          postcode: string | null
           updated_at: string
         }
         Insert: {
@@ -103,6 +113,7 @@ export type Database = {
           details?: string | null
           id?: string
           name: string
+          postcode?: string | null
           updated_at?: string
         }
         Update: {
@@ -111,6 +122,7 @@ export type Database = {
           details?: string | null
           id?: string
           name?: string
+          postcode?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -119,6 +131,7 @@ export type Database = {
         Row: {
           code: string
           created_at: string
+          dbs: boolean
           email: string | null
           full_name: string
           gender: Database["public"]["Enums"]["gender_type"]
@@ -130,6 +143,7 @@ export type Database = {
         Insert: {
           code: string
           created_at?: string
+          dbs?: boolean
           email?: string | null
           full_name: string
           gender?: Database["public"]["Enums"]["gender_type"]
@@ -141,6 +155,7 @@ export type Database = {
         Update: {
           code?: string
           created_at?: string
+          dbs?: boolean
           email?: string | null
           full_name?: string
           gender?: Database["public"]["Enums"]["gender_type"]
@@ -153,6 +168,7 @@ export type Database = {
       }
       timesheet_entries: {
         Row: {
+          checked: boolean
           closing_time: string
           cover_shift: string | null
           created_at: string
@@ -169,6 +185,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          checked?: boolean
           closing_time: string
           cover_shift?: string | null
           created_at?: string
@@ -185,6 +202,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          checked?: boolean
           closing_time?: string
           cover_shift?: string | null
           created_at?: string

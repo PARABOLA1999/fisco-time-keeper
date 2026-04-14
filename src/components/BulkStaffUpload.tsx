@@ -3,7 +3,23 @@ import { db } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
-import { Upload, FileSpreadsheet, X } from "lucide-react";
+import { Upload, FileSpreadsheet, X, Download } from "lucide-react";
+
+const downloadTemplate = () => {
+  const rows = [
+    "full_name,code,gender,role",
+    "John Smith,STF001,MALE,staff",
+    "Jane Doe,STF002,FEMALE,staff",
+    "Admin User,ADM001,MALE,admin",
+  ];
+  const blob = new Blob([rows.join("\n")], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "fisco_staff_template.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+};
 
 interface BulkUploadProps {
   onComplete: () => void;
@@ -86,12 +102,15 @@ const BulkStaffUpload = ({ onComplete }: BulkUploadProps) => {
         {!file ? (
           <>
             <p className="text-xs text-muted-foreground">
-              Upload a CSV file with columns: <span className="font-mono">name, code, gender, role</span><br />
-              (gender &amp; role are optional, default: MALE / staff)
+              Upload a CSV with columns: <span className="font-mono">full_name, code, gender, role</span><br />
+              Gender and role are optional — defaults to MALE / staff.
             </p>
+            <Button variant="outline" className="w-full gap-2" onClick={downloadTemplate}>
+              <Download className="w-4 h-4" />Download CSV Template
+            </Button>
             <input ref={inputRef} type="file" accept=".csv,.txt" className="hidden" onChange={e => e.target.files?.[0] && handleFile(e.target.files[0])} />
             <Button variant="outline" className="w-full gap-2" onClick={() => inputRef.current?.click()}>
-              <FileSpreadsheet className="w-4 h-4" />Select CSV File
+              <FileSpreadsheet className="w-4 h-4" />Select CSV File to Upload
             </Button>
           </>
         ) : (
