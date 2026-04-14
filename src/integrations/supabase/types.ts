@@ -56,6 +56,7 @@ export type Database = {
           description: string | null
           id: string
           location: string
+          organization_id: string | null
           title: string
           updated_at: string
         }
@@ -64,6 +65,7 @@ export type Database = {
           description?: string | null
           id?: string
           location: string
+          organization_id?: string | null
           title: string
           updated_at?: string
         }
@@ -72,7 +74,43 @@ export type Database = {
           description?: string | null
           id?: string
           location?: string
+          organization_id?: string | null
           title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "jobs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizations: {
+        Row: {
+          address: string | null
+          created_at: string
+          details: string | null
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string
+          details?: string | null
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          details?: string | null
+          id?: string
+          name?: string
           updated_at?: string
         }
         Relationships: []
