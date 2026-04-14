@@ -73,13 +73,29 @@ export const db = {
     return data as StaffRow | null;
   },
 
+  // Organizations
+  async getOrgs(): Promise<OrgRow[]> {
+    const { data, error } = await supabase.from("organizations").select("*").order("name");
+    if (error) throw error;
+    return (data ?? []) as OrgRow[];
+  },
+  async addOrg(o: { name: string; address?: string; details?: string }): Promise<OrgRow> {
+    const { data, error } = await supabase.from("organizations").insert(o).select().single();
+    if (error) throw error;
+    return data as OrgRow;
+  },
+  async removeOrg(id: string) {
+    const { error } = await supabase.from("organizations").delete().eq("id", id);
+    if (error) throw error;
+  },
+
   // Jobs
   async getJobs(): Promise<JobRow[]> {
     const { data, error } = await supabase.from("jobs").select("*").order("created_at");
     if (error) throw error;
     return (data ?? []) as JobRow[];
   },
-  async addJob(j: { title: string; location: string; description?: string }): Promise<JobRow> {
+  async addJob(j: { title: string; location: string; description?: string; organization_id?: string }): Promise<JobRow> {
     const { data, error } = await supabase.from("jobs").insert(j).select().single();
     if (error) throw error;
     return data as JobRow;
