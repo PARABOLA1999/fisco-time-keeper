@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import {
   Plus, Trash2, LogOut, Users, Briefcase, FileSpreadsheet, Building2,
   Download, ClipboardCheck, CheckSquare, ShieldCheck, ShieldOff,
-  Pencil, X, Check, UserX, UserCheck,
+  Pencil, X, Check, UserX, UserCheck, TrendingUp, TrendingDown, LayoutList,
 } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -56,6 +56,12 @@ const generateWeekOptions = (): WeekOption[] => {
 };
 const SHEETS_WEEK_OPTIONS = generateWeekOptions();
 
+const fmtH = (h: number) => {
+  const w = Math.floor(h);
+  const m = Math.round((h - w) * 60);
+  return m === 0 ? `${w}h` : `${w}h ${m}m`;
+};
+
 // ── Edit draft types ───────────────────────────────────────────────────────────
 type StaffDraft = { full_name: string; code: string; gender: "MALE" | "FEMALE"; role: "staff" | "admin"; dbs: boolean; active: boolean };
 type OrgDraft = { name: string; address: string; postcode: string; details: string };
@@ -74,8 +80,9 @@ const AdminDashboard = () => {
   const [selectedForCheck, setSelectedForCheck] = useState<string[]>([]);
   const [checkingBulk, setCheckingBulk] = useState(false);
 
-  // ── Sheets week selector (pending dashboard) ──────────────────────────────
+  // ── Sheets week selector + view ───────────────────────────────────────────
   const [selectedSheetsWeek, setSelectedSheetsWeek] = useState(defaultSheetsMon);
+  const [sheetsView, setSheetsView] = useState<"entries" | "by-staff" | "by-org">("entries");
 
   // ── Staff form ─────────────────────────────────────────────────────────────
   const [newName, setNewName] = useState("");
@@ -355,6 +362,31 @@ const AdminDashboard = () => {
   const submittedStaffIds = new Set(sheetsInRange.map(t => t.staff_id));
   const pendingStaff = activeStaffMembers.filter(s => !submittedStaffIds.has(s.id));
   const submittedStaff = activeStaffMembers.filter(s => submittedStaffIds.has(s.id));
+
+  // Staff hours summary for selected week
+  const staffHoursSummary = Array.from(
+    sheetsInRange.reduce((map, t) => {
+      const existing = map.get(t.staff_id) ?? { staffId: t.staff_id, name: staffList.find(s => s.id === t.staff_id)?.full_name ?? t.full_name, hours: 0, entries: 0 };
+      existing.hours = Math.round((existing.hours + t.total_hours) * 100) / 100;
+      existing.entries += 1;
+      return map.set(t.staff_id, existing);
+    }, new Map<string, { staffId: string; name: string; hours: number; entries: number }>())
+  ).map(([, v]) => v).sort((a, b) => b.hours - a.hours);
+
+  const topWorkers = staffHoursSummary.slice(0, 5);
+  const bottomWorkers = [...staffHoursSummary].sort((a, b) => a.hours - b.hours).slice(0, 5);
+
+  // Org hours summary for selected week
+  const orgHoursSummary = Array.from(
+    sheetsInRange.reduce((map, t) => {
+      const key = t.place_of_work;
+      const existing = map.get(key) ?? { org: key, hours: 0, staffIds: new Set<string>() };
+      existing.hours = Math.round((existing.hours + t.total_hours) * 100) / 100;
+      existing.staffIds.add(t.staff_id);
+      return map.set(key, existing);
+    }, new Map<string, { org: string; hours: number; staffIds: Set<string> }>())
+  ).map(([, v]) => ({ org: v.org, hours: v.hours, staffCount: v.staffIds.size }))
+    .sort((a, b) => b.hours - a.hours);
 
   const logout = () => { sessionStorage.removeItem("fisco_user"); navigate("/"); };
 
@@ -727,7 +759,7 @@ const AdminDashboard = () => {
             {/* ── TIMESHEETS TAB ── */}
             <TabsContent value="timesheets" className="space-y-4 mt-4">
 
-              {/* Mini pending dashboard */}
+              {/* ── Submission Overview ── */}
               <Card>
                 <CardHeader className="pb-2 pt-3">
                   <CardTitle className="text-base">Submission Overview</CardTitle>
@@ -736,19 +768,16 @@ const AdminDashboard = () => {
                   <div className="space-y-1">
                     <label className="text-xs text-muted-foreground">Select Week</label>
                     <Select value={selectedSheetsWeek} onValueChange={setSelectedSheetsWeek}>
-                      <SelectTrigger className="h-8 text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
+                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {SHEETS_WEEK_OPTIONS.map(opt => (
-                          <SelectItem key={opt.mondayStr} value={opt.mondayStr} className="text-xs">
-                            {opt.label}
-                          </SelectItem>
+                          <SelectItem key={opt.mondayStr} value={opt.mondayStr} className="text-xs">{opt.label}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
 
+                  {/* Stat tiles */}
                   <div className="grid grid-cols-3 gap-2">
                     <div className="bg-muted rounded-lg p-2.5 text-center">
                       <p className="text-lg font-bold">{activeStaffMembers.length}</p>
@@ -764,6 +793,15 @@ const AdminDashboard = () => {
                     </div>
                   </div>
 
+                  {/* Total hours for week */}
+                  {sheetsInRange.length > 0 && (
+                    <div className="bg-muted/50 rounded-lg px-3 py-2 flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">Total hours this week</span>
+                      <span className="text-sm font-bold">{fmtH(sheetsInRange.reduce((s, t) => s + t.total_hours, 0))}</span>
+                    </div>
+                  )}
+
+                  {/* Pending staff */}
                   {pendingStaff.length > 0 && (
                     <div className="space-y-1.5">
                       <p className="text-xs font-medium text-muted-foreground">Yet to submit:</p>
@@ -782,69 +820,171 @@ const AdminDashboard = () => {
                 </CardContent>
               </Card>
 
-              {/* Bulk check controls */}
-              <div className="flex items-center justify-between px-1">
-                <h3 className="text-sm font-semibold text-muted-foreground">
-                  All Entries ({timesheets.length})
-                  {uncheckedTimesheets.length > 0 && (
-                    <span className="ml-2 text-amber-600">· {uncheckedTimesheets.length} unchecked</span>
-                  )}
-                </h3>
-                {selectedForCheck.length > 0 && (
-                  <Button size="sm" className="h-7 text-xs gap-1 bg-green-600 hover:bg-green-700" onClick={handleBulkCheck} disabled={checkingBulk}>
-                    <CheckSquare className="w-3 h-3" />
-                    {checkingBulk ? "Marking..." : `Mark ${selectedForCheck.length} Checked`}
-                  </Button>
-                )}
+              {/* ── Top / Bottom 5 ── */}
+              {staffHoursSummary.length > 0 && (
+                <Card>
+                  <CardHeader className="pb-2 pt-3"><CardTitle className="text-base">Hours Leaderboard</CardTitle></CardHeader>
+                  <CardContent className="pb-3">
+                    <div className="grid grid-cols-2 gap-3">
+                      {/* Top 5 */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-1.5 mb-2">
+                          <TrendingUp className="w-3.5 h-3.5 text-green-600" />
+                          <span className="text-xs font-semibold text-green-700">Top Workers</span>
+                        </div>
+                        {topWorkers.map((w, i) => (
+                          <div key={w.staffId} className="flex items-center gap-2">
+                            <span className="text-[10px] text-muted-foreground w-4 text-right font-mono">{i + 1}.</span>
+                            <span className="text-xs flex-1 truncate">{w.name.split(" ")[0]}</span>
+                            <Badge className="text-[10px] px-1.5 py-0 bg-green-600 hover:bg-green-600">{fmtH(w.hours)}</Badge>
+                          </div>
+                        ))}
+                      </div>
+                      {/* Bottom 5 */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-1.5 mb-2">
+                          <TrendingDown className="w-3.5 h-3.5 text-amber-600" />
+                          <span className="text-xs font-semibold text-amber-700">Lowest Hours</span>
+                        </div>
+                        {bottomWorkers.map((w, i) => (
+                          <div key={w.staffId} className="flex items-center gap-2">
+                            <span className="text-[10px] text-muted-foreground w-4 text-right font-mono">{i + 1}.</span>
+                            <span className="text-xs flex-1 truncate">{w.name.split(" ")[0]}</span>
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-amber-700 border-amber-300">{fmtH(w.hours)}</Badge>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* ── View toggle ── */}
+              <div className="flex gap-1 p-1 bg-muted rounded-lg">
+                {(["entries", "by-staff", "by-org"] as const).map(v => (
+                  <button
+                    key={v}
+                    onClick={() => setSheetsView(v)}
+                    className={`flex-1 text-xs py-1.5 rounded-md font-medium transition-colors ${
+                      sheetsView === v ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {v === "entries" ? "All Entries" : v === "by-staff" ? "By Staff" : "By Org"}
+                  </button>
+                ))}
               </div>
 
-              {uncheckedTimesheets.length > 0 && (
-                <label className="flex items-center gap-2 px-1 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={selectedForCheck.length === uncheckedTimesheets.length}
-                    onChange={e => setSelectedForCheck(e.target.checked ? uncheckedTimesheets.map(t => t.id) : [])}
-                    className="rounded"
-                  />
-                  <span className="text-xs text-muted-foreground">Select all unchecked</span>
-                </label>
-              )}
-
-              {timesheets.length === 0 && (
-                <Card><CardContent className="p-6 text-center text-muted-foreground text-sm">No timesheet entries yet</CardContent></Card>
-              )}
-
-              {timesheets.map(t => {
-                const staff = staffList.find(s => s.id === t.staff_id);
-                const isSelected = selectedForCheck.includes(t.id);
-                return (
-                  <Card key={t.id} className={t.checked ? "opacity-60" : ""}>
-                    <CardContent className="p-3">
-                      <div className="flex items-start gap-2.5">
-                        {!t.checked && (
-                          <input type="checkbox" checked={isSelected} onChange={() => toggleCheckSelect(t.id)} className="rounded mt-0.5 shrink-0" />
-                        )}
+              {/* ── BY STAFF VIEW ── */}
+              {sheetsView === "by-staff" && (
+                <div className="space-y-2">
+                  <p className="text-xs text-muted-foreground px-1">{staffHoursSummary.length} staff worked this week</p>
+                  {staffHoursSummary.length === 0 && (
+                    <Card><CardContent className="p-5 text-center text-muted-foreground text-sm">No entries for this week</CardContent></Card>
+                  )}
+                  {staffHoursSummary.map((w, i) => (
+                    <Card key={w.staffId}>
+                      <CardContent className="p-3 flex items-center gap-3">
+                        <span className="text-sm font-bold text-muted-foreground w-5 text-right">{i + 1}</span>
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="font-medium text-sm">{staff?.full_name ?? t.full_name}</p>
-                            <div className="flex items-center gap-1 shrink-0">
-                              {t.checked
-                                ? <Badge className="text-xs bg-green-600 hover:bg-green-600">Checked</Badge>
-                                : <Badge variant="outline" className="text-xs text-amber-600 border-amber-300">Pending</Badge>
-                              }
+                          <p className="font-medium text-sm">{w.name}</p>
+                          <p className="text-xs text-muted-foreground">{w.entries} {w.entries === 1 ? "entry" : "entries"}</p>
+                        </div>
+                        <Badge className="text-sm px-2 py-0.5 shrink-0">{fmtH(w.hours)}</Badge>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+
+              {/* ── BY ORG VIEW ── */}
+              {sheetsView === "by-org" && (
+                <div className="space-y-2">
+                  <p className="text-xs text-muted-foreground px-1">{orgHoursSummary.length} organisations with activity this week</p>
+                  {orgHoursSummary.length === 0 && (
+                    <Card><CardContent className="p-5 text-center text-muted-foreground text-sm">No entries for this week</CardContent></Card>
+                  )}
+                  {orgHoursSummary.map((o, i) => (
+                    <Card key={o.org}>
+                      <CardContent className="p-3 flex items-center gap-3">
+                        <span className="text-sm font-bold text-muted-foreground w-5 text-right">{i + 1}</span>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-sm truncate">{o.org}</p>
+                          <p className="text-xs text-muted-foreground">{o.staffCount} {o.staffCount === 1 ? "person" : "people"}</p>
+                        </div>
+                        <Badge className="text-sm px-2 py-0.5 shrink-0">{fmtH(o.hours)}</Badge>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+
+              {/* ── ALL ENTRIES VIEW ── */}
+              {sheetsView === "entries" && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between px-1">
+                    <h3 className="text-sm font-semibold text-muted-foreground">
+                      <span className="flex items-center gap-1.5"><LayoutList className="w-3.5 h-3.5" />All Entries ({timesheets.length})</span>
+                      {uncheckedTimesheets.length > 0 && (
+                        <span className="ml-2 text-amber-600 font-normal text-xs">· {uncheckedTimesheets.length} unchecked</span>
+                      )}
+                    </h3>
+                    {selectedForCheck.length > 0 && (
+                      <Button size="sm" className="h-7 text-xs gap-1 bg-green-600 hover:bg-green-700" onClick={handleBulkCheck} disabled={checkingBulk}>
+                        <CheckSquare className="w-3 h-3" />
+                        {checkingBulk ? "Marking..." : `Mark ${selectedForCheck.length} Checked`}
+                      </Button>
+                    )}
+                  </div>
+
+                  {uncheckedTimesheets.length > 0 && (
+                    <label className="flex items-center gap-2 px-1 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={selectedForCheck.length === uncheckedTimesheets.length}
+                        onChange={e => setSelectedForCheck(e.target.checked ? uncheckedTimesheets.map(t => t.id) : [])}
+                        className="rounded"
+                      />
+                      <span className="text-xs text-muted-foreground">Select all unchecked</span>
+                    </label>
+                  )}
+
+                  {timesheets.length === 0 && (
+                    <Card><CardContent className="p-6 text-center text-muted-foreground text-sm">No timesheet entries yet</CardContent></Card>
+                  )}
+
+                  {timesheets.map(t => {
+                    const staff = staffList.find(s => s.id === t.staff_id);
+                    const isSelected = selectedForCheck.includes(t.id);
+                    return (
+                      <Card key={t.id} className={t.checked ? "opacity-60" : ""}>
+                        <CardContent className="p-3">
+                          <div className="flex items-start gap-2.5">
+                            {!t.checked && (
+                              <input type="checkbox" checked={isSelected} onChange={() => toggleCheckSelect(t.id)} className="rounded mt-0.5 shrink-0" />
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="font-medium text-sm">{staff?.full_name ?? t.full_name}</p>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {t.checked
+                                    ? <Badge className="text-xs bg-green-600 hover:bg-green-600">Checked</Badge>
+                                    : <Badge variant="outline" className="text-xs text-amber-600 border-amber-300">Pending</Badge>
+                                  }
+                                </div>
+                              </div>
+                              <p className="text-xs text-muted-foreground mt-0.5">{t.place_of_work}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {t.days_worked.join(", ")} · {t.resumption_time}–{t.closing_time} · {fmtH(t.total_hours)} · {t.entry_date}
+                              </p>
+                              {t.cover_shift && <p className="text-xs text-muted-foreground">Cover: {t.cover_shift}</p>}
                             </div>
                           </div>
-                          <p className="text-xs text-muted-foreground mt-0.5">{t.place_of_work}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {t.days_worked.join(", ")} · {t.resumption_time}–{t.closing_time} · {t.total_hours}h · {t.entry_date}
-                          </p>
-                          {t.cover_shift && <p className="text-xs text-muted-foreground">Cover: {t.cover_shift}</p>}
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
             </TabsContent>
 
             {/* ── EXPORT TAB ── */}
